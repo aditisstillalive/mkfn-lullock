@@ -36,7 +36,8 @@ export function drawBreathingCue(context, layout, palette, breath, appear) {
   for (let index = 0; index < BREATH_COUNT; index += 1) {
     const dotX = x + (index - (BREATH_COUNT - 1) / 2) * 26;
     const done = index < breath.index || (index === breath.index && breath.stage !== 'in');
-    context.fillStyle = withAlpha(palette.glow, done ? 0.85 : 0.2);
+    const filling = index === breath.index && breath.stage === 'in' ? breath.fullness : 0;
+    context.fillStyle = withAlpha(palette.glow, done ? 0.85 : 0.2 + 0.65 * filling);
     context.beginPath();
     context.arc(dotX, dotY, 5, 0, Math.PI * 2);
     context.fill();

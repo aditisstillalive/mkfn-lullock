@@ -83,6 +83,11 @@ function drawMoonGate(context, layout, ring, angle, glow, palette, ringFill) {
   context.beginPath();
   context.arc(x, y, size, 0, TAU);
   context.fill();
+  if (glow > 0) {
+    context.strokeStyle = withAlpha(palette.glowEdge, glow);
+    context.lineWidth = 2;
+    context.stroke();
+  }
   const [bx, by] = [x + Math.cos(angle + 0.9) * size * 0.5, y + Math.sin(angle + 0.9) * size * 0.5];
   context.fillStyle = ringFill;
   context.beginPath();

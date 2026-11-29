@@ -19,6 +19,8 @@ export const DUSK_FROM_MINUTES = 0.04;
 export const DUSK_MINUTES_CAP = 0.2;
 /** Seconds the shown dusk takes to catch most of the way up to its target (a slow, smooth glide). */
 export const DUSK_GLIDE_SECONDS = 9;
+/** The fastest the dusk may ever move, per second, however much it has to catch up. */
+export const DUSK_MOST_PER_SECOND = 0.03;
 
 /** The lock opening: the gates fill with moonlight, then the rings drift outward and fade. */
 export const OPENING_SECONDS = 7;

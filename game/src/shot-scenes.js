@@ -4,7 +4,7 @@
 // the bright start, the dimmed middle, the lock opening, and the closing breaths.
 import { RING_COUNT } from './config.js';
 import { directionToRest } from './lock-puzzle.js';
-import { PHASE_TURNING, requestTurn, stepSession, drainEvents } from './session-arc.js';
+import { BREATHING_SECONDS, PHASE_TURNING, requestTurn, stepSession, drainEvents } from './session-arc.js';
 
 const TICK = 1 / 30;
 const PAUSE_BETWEEN_TURNS = 3;
@@ -30,11 +30,12 @@ export function stageShot(name, session) {
     focus = 3;
     requestTurn(session, 3, directionToRest(session.lock, 3));
     waitSeconds(session, 0.8);
-  } else if (name === 'open' || name === 'breathe') {
+  } else if (name === 'open' || name === 'breathe' || name === 'goodnight') {
     for (let index = 0; index < RING_COUNT; index += 1) settleRing(session, index);
     // The last settle lands 1.5 s into the final pause, so the lock is now about 3 s into opening.
     // For the breaths, wait out the opening and well into the second breath in.
     if (name === 'breathe') waitSeconds(session, 4 + 15.6);
+    if (name === 'goodnight') waitSeconds(session, 4 + BREATHING_SECONDS + 8);
   } else {
     settleRing(session, 0);
     focus = 1;

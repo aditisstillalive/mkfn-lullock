@@ -4,7 +4,7 @@
 // never jumps.
 import {
   BREATH_COUNT, BREATH_HOLD_SECONDS, BREATH_IN_SECONDS, BREATH_OUT_SECONDS, BREATH_REST_SECONDS,
-  DUSK_FROM_MINUTES, DUSK_GLIDE_SECONDS, DUSK_MINUTES_CAP, DUSK_PER_SETTLED_RING, OPENING_SECONDS,
+  DUSK_FROM_MINUTES, DUSK_GLIDE_SECONDS, DUSK_MINUTES_CAP, DUSK_MOST_PER_SECOND, DUSK_PER_SETTLED_RING, OPENING_SECONDS,
   RING_COUNT, SETTLE_GLOW_SECONDS,
 } from './config.js';
 import { countSettled, createLock, isLockOpen, settleRestingRings, turnRing } from './lock-puzzle.js';
@@ -99,7 +99,8 @@ export function stepSession(session, seconds) {
     enterPhase(session, PHASE_GOODNIGHT);
   }
   const glide = 1 - Math.exp(-seconds / (DUSK_GLIDE_SECONDS / 3));
-  session.dusk += (duskTarget(session) - session.dusk) * glide;
+  const limit = DUSK_MOST_PER_SECOND * seconds;
+  session.dusk += Math.max(-limit, Math.min(limit, (duskTarget(session) - session.dusk) * glide));
 }
 
 /** How fully ring `index` glows with settled moonlight (0..1). */
