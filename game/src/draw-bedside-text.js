@@ -1,0 +1,89 @@
+// The words around the lock: the title, a short bedtime line that changes as rings settle, the
+// gentle how-to that fades once you have the feel of it, and the lamp and lullaby marks that show
+// the light and the sound going down. No score, no clock, nothing to count.
+import { withAlpha } from './dusk-palette.js';
+
+const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
+
+const BEDTIME_LINES = [
+  'turn the rings until every moon-gate rests beneath the star',
+  'one gate rests. the lamps go a little lower',
+  'the house is settling. there is no hurry at all',
+  'the lullaby is softer now, and so is the light',
+  'one ring left, whenever you are ready',
+  'every gate is resting. the lock opens',
+];
+
+/** The bedtime line for `settled` rings (the last one once the lock opens). */
+export function bedtimeLine(settled) {
+  return BEDTIME_LINES[Math.min(settled, BEDTIME_LINES.length - 1)];
+}
+
+/** Title, bedtime line and how-to. `fade` (0..1) lowers them all as the lock opens. */
+export function drawBedsideText(context, layout, palette, settled, turnsMade, fade) {
+  const { width, height } = layout;
+  context.save();
+  context.globalAlpha = 1 - fade;
+  context.textBaseline = 'alphabetic';
+  context.textAlign = 'left';
+  context.fillStyle = withAlpha(palette.ink, 0.92);
+  context.font = `${Math.round(height * 0.05)}px ${SERIF}`;
+  context.fillText('Lullock', 44, 70);
+  context.font = `italic ${Math.round(height * 0.02)}px ${SERIF}`;
+  context.fillStyle = withAlpha(palette.ink, 0.62);
+  context.fillText('a bedtime puzzle that dims you to sleep', 46, 98);
+
+  context.textAlign = 'center';
+  context.font = `italic ${Math.round(height * 0.028)}px ${SERIF}`;
+  context.fillStyle = withAlpha(palette.ink, 0.88);
+  context.fillText(bedtimeLine(settled), width / 2, height - 54);
+
+  const howTo = Math.max(0.45, 1 - turnsMade / 16);
+  context.font = `${Math.round(height * 0.017)}px ${SERIF}`;
+  context.fillStyle = withAlpha(palette.ink, 0.6 * howTo);
+  context.fillText('click a ring to turn it · right-click turns it back · ↑ ↓ choose a ring · ← → turn it', width / 2, height - 26);
+  context.textAlign = 'left';
+  context.fillText('straight threads pull the next ring along · crossed threads pull it back', 46, 124);
+  context.restore();
+}
+
+/** The lamp (its glow is the light left) and lullaby (its arcs are the sound left) marks. */
+export function drawLampAndLullaby(context, layout, palette, light, sound, fade) {
+  const x = layout.width - 150;
+  const y = 62;
+  context.save();
+  context.globalAlpha = 1 - fade;
+  const glow = context.createRadialGradient(x, y, 0, x, y, 22);
+  glow.addColorStop(0, withAlpha(palette.glow, 0.25 + 0.75 * light));
+  glow.addColorStop(1, withAlpha(palette.glow, 0));
+  context.fillStyle = glow;
+  context.beginPath();
+  context.arc(x, y, 22, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = withAlpha(palette.glow, 0.35 + 0.65 * light);
+  context.beginPath();
+  context.arc(x, y, 6, 0, Math.PI * 2);
+  context.fill();
+
+  const sx = x + 62;
+  context.fillStyle = withAlpha(palette.ink, 0.7);
+  context.beginPath();
+  context.ellipse(sx - 6, y + 5, 5, 4, -0.4, 0, Math.PI * 2);
+  context.fill();
+  context.fillRect(sx - 2, y - 12, 2, 17);
+  context.lineWidth = 2;
+  context.lineCap = 'round';
+  for (let arc = 0; arc < 4; arc += 1) {
+    const strength = Math.max(0, Math.min(1, sound * 4 - arc));
+    context.strokeStyle = withAlpha(palette.ink, 0.12 + 0.6 * strength);
+    context.beginPath();
+    context.arc(sx + 4, y - 2, 8 + arc * 6, -0.7, 0.7);
+    context.stroke();
+  }
+  context.textAlign = 'center';
+  context.font = `${Math.round(layout.height * 0.016)}px ${SERIF}`;
+  context.fillStyle = withAlpha(palette.ink, 0.6);
+  context.fillText('lamp', x, y + 36);
+  context.fillText('lullaby', sx + 8, y + 36);
+  context.restore();
+}

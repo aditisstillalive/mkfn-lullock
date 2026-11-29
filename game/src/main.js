@@ -1,134 +1,127 @@
-// Boot and the one loop: input is read every frame, the world advances in fixed 1/60 s steps
-// (several in a slow frame, none in a fast one), and the renderer paints what is there. The game
-// moves between four screens: title, play, paused and game over.
-//
-// ?seed=N fixes the falling pattern. ?shot=start|play|end (with &seed=N) stages that scene
-// instead of running the loop, paints it twice and sets window.__shotReady for a screenshot.
-import { BEST_KEY, LIVES, STEP } from './config.js';
-import { createRandom } from './random.js';
-import { createWorld, EVENT_HIT, EVENT_OVER } from './world.js';
-import { ACTION_CONFIRM, ACTION_PAUSE, createInput } from './input.js';
-import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
-import { stageShot } from './shots.js';
+// Boot and the one loop: read intents, advance the session in small fixed steps, let the lullaby
+// follow the dusk, and paint. ?seed=N fixes the night's scramble and stars. ?shot=start|dim|open|
+// breathe stages that moment of the session (see shot-scenes.js), paints it and sets
+// window.__shotReady for a screenshot.
+import { RING_COUNT } from './config.js';
+import { measureLock } from './lock-layout.js';
+import { createStarField } from './draw-night-sky.js';
+import { createLullaby } from './lullaby-audio.js';
+import { listenForBedsideInput } from './bedside-controls.js';
+import { paintScene } from './paint-scene.js';
+import { stageShot } from './shot-scenes.js';
+import { countSettled } from './lock-puzzle.js';
+import {
+  PHASE_BREATHING, PHASE_GOODNIGHT, breathAt, createSession, drainEvents, requestTurn, stepSession,
+} from './session-arc.js';
+import { bedtimeLine } from './draw-bedside-text.js';
 
-/** The longest frame the loop catches up on; a longer stall (a hidden tab) is dropped, not replayed. */
-const MAX_FRAME = 0.25;
+const STEP = 1 / 60;
+const LONGEST_FRAME = 0.25;
+const SOUND_UPDATE_SECONDS = 0.25;
 
 const params = new URLSearchParams(window.location.search);
 const shot = params.get('shot');
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
-const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
+const firstSeed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
 
-const canvas = document.getElementById('game');
+const canvas = document.getElementById('lock');
 const status = document.getElementById('status');
-const world = createWorld(createRandom(seed));
-const renderer = createRenderer(canvas);
+const context = canvas.getContext('2d');
+const lullaby = createLullaby();
 
-function readBest() {
-  try {
-    return Number.parseInt(window.localStorage.getItem(BEST_KEY) ?? '0', 10) || 0;
-  } catch {
-    return 0;
+let session = createSession(firstSeed);
+let stars = createStarField(firstSeed);
+let layout = measureLock(window.innerWidth, window.innerHeight);
+let focusRing = -1;
+
+function fitCanvas() {
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = Math.round(window.innerWidth * ratio);
+  canvas.height = Math.round(window.innerHeight * ratio);
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  layout = measureLock(window.innerWidth, window.innerHeight);
+}
+
+function paint() {
+  paintScene(context, layout, session, { focusRing, loudness: lullaby.loudnessAtDusk(session.dusk), stars });
+}
+
+function announce(text) {
+  status.textContent = text;
+}
+
+/** Let the sound and the screen-reader line answer what the session just did. */
+function answerEvents() {
+  for (const event of drainEvents(session)) {
+    if (event.type === 'turn') lullaby.turnHum(event.index);
+    else if (event.type === 'resting') {
+      lullaby.restingHum();
+      announce(`ring ${event.index + 1} is already resting`);
+    } else if (event.type === 'settle') {
+      lullaby.settleChime(event.index);
+      announce(`ring ${event.index + 1} settles. ${bedtimeLine(countSettled(session.lock))}`);
+    } else if (event.type === 'opening') announce('every gate rests. the lock opens');
+    else if (event.type === PHASE_BREATHING) announce('breathe in slowly, then out, three times');
+    else if (event.type === PHASE_GOODNIGHT) {
+      lullaby.fadeToSilence();
+      announce('goodnight');
+    }
   }
 }
 
-function saveBest(value) {
-  try {
-    window.localStorage.setItem(BEST_KEY, String(value));
-  } catch {
-    // Storage can be off (private windows): the best score then lasts this visit only.
-  }
-}
+fitCanvas();
+window.addEventListener('resize', () => {
+  fitCanvas();
+  if (shot !== null) paint();
+});
 
-function runShot(name) {
-  const scene = stageShot(name, world);
-  let painted = 0;
-  function paint() {
-    renderer.draw(world.state, scene.screen, scene.best);
-    painted += 1;
-    if (painted < 2) requestAnimationFrame(paint);
-    else window.__shotReady = true;
-  }
-  requestAnimationFrame(paint);
-}
-
-function runGame() {
-  const input = createInput(canvas);
-  let screen = SCREEN_TITLE;
-  let best = readBest();
-  let accumulator = 0;
-  let last = performance.now();
-
-  // Screen readers (and anyone watching the page's text) hear the screen changes and each hit.
-  function announce(message) {
-    status.textContent = message;
-  }
-
-  function startGame() {
-    world.reset();
-    accumulator = 0;
-    screen = SCREEN_PLAY;
-    announce(`Playing. ${LIVES} lives.`);
-  }
-
-  function endGame() {
-    screen = SCREEN_OVER;
-    if (world.state.score > best) {
-      best = world.state.score;
-      saveBest(best);
-    }
-    announce(`Game over. Score ${world.state.score}. Best ${best}.`);
-  }
-
-  function handleActions() {
-    const actions = input.takeActions();
-    if (actions & ACTION_CONFIRM && (screen === SCREEN_TITLE || screen === SCREEN_OVER)) startGame();
-    else if (actions & ACTION_PAUSE && screen === SCREEN_PLAY) {
-      screen = SCREEN_PAUSED;
-      announce('Paused.');
-    } else if (actions & (ACTION_PAUSE | ACTION_CONFIRM) && screen === SCREEN_PAUSED) {
-      screen = SCREEN_PLAY;
-      announce('Playing.');
-    }
-  }
-
-  function step() {
-    if (screen === SCREEN_TITLE) {
-      world.step(STEP, 0, true);
-      return;
-    }
-    const events = world.step(STEP, input.direction(), false);
-    if (events & EVENT_OVER) endGame();
-    else if (events & EVENT_HIT) announce(world.state.lives === 1 ? 'Hit. 1 life left.' : `Hit. ${world.state.lives} lives left.`);
-  }
-
-  function frame(now) {
-    requestAnimationFrame(frame);
-    accumulator += Math.min((now - last) / 1000, MAX_FRAME);
-    last = now;
-    handleActions();
-    if (screen === SCREEN_TITLE || screen === SCREEN_PLAY) {
-      while (accumulator >= STEP && (screen === SCREEN_TITLE || screen === SCREEN_PLAY)) {
-        step();
-        accumulator -= STEP;
-      }
-    } else {
-      accumulator = 0;
-    }
-    renderer.draw(world.state, screen, best);
-  }
-
-  // Leaving the tab pauses a running game rather than letting blocks fall unseen.
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && screen === SCREEN_PLAY) {
-      screen = SCREEN_PAUSED;
-      announce('Paused.');
-    }
+if (shot !== null) {
+  focusRing = stageShot(shot, session);
+  paint();
+  requestAnimationFrame(() => {
+    paint();
+    window.__shotReady = true;
   });
+} else {
+  listenForBedsideInput(canvas, () => layout, {
+    wake: () => lullaby.start(),
+    turn: (index, direction) => {
+      if (index >= 0 && index < RING_COUNT) requestTurn(session, index, direction);
+    },
+    focus: (index) => {
+      focusRing = index;
+    },
+    mute: () => announce(lullaby.toggleMute() ? 'lullaby hushed' : 'lullaby back'),
+    next: () => {
+      if (session.phase !== PHASE_GOODNIGHT || session.phaseClock < 4) return false;
+      const seed = Math.floor(Math.random() * 4294967296);
+      session = createSession(seed);
+      stars = createStarField(seed);
+      lullaby.followDusk(0);
+      return true;
+    },
+  });
+  announce('Lullock. turn the rings until every moon-gate rests beneath the star');
 
-  announce('Block Dodger. Press Space or click to start.');
+  let last = performance.now();
+  let pending = 0;
+  let soundClock = 0;
+  const frame = (now) => {
+    pending += Math.min(LONGEST_FRAME, (now - last) / 1000);
+    last = now;
+    while (pending >= STEP) {
+      stepSession(session, STEP);
+      pending -= STEP;
+      soundClock += STEP;
+    }
+    answerEvents();
+    if (soundClock >= SOUND_UPDATE_SECONDS && session.phase !== PHASE_GOODNIGHT) {
+      soundClock = 0;
+      const breath = session.phase === PHASE_BREATHING ? breathAt(session.phaseClock).fullness : 0;
+      lullaby.followDusk(session.dusk, breath);
+    }
+    paint();
+    requestAnimationFrame(frame);
+  };
   requestAnimationFrame(frame);
 }
-
-if (shot) runShot(shot);
-else runGame();

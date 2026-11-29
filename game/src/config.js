@@ -1,61 +1,39 @@
-// Every tuning number and colour in one place. The playfield is a fixed 1280x720 logical area;
-// the renderer scales it to the window, so no rule below depends on the screen size.
+// Every tunable of the session in one place: how many rings the lock has, how slowly a ring
+// turns, how long the dusk takes to fall and how the closing breaths are paced.
 
-export const FIELD = { width: 1280, height: 720, groundY: 664 };
+/** Rings of the lock, inner first. */
+export const RING_COUNT = 5;
+/** Resting places around a ring; the moon-gate settles at place 0, under the star. */
+export const RING_STEPS = 12;
+/** Seconds one gentle quarter-hour turn takes (eased in and out, never snapped). */
+export const TURN_SECONDS = 1.5;
+/** Seconds a ring takes to glow fully once it settles. */
+export const SETTLE_GLOW_SECONDS = 3.2;
 
-/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
-export const STEP = 1 / 60;
+/**
+ * The dusk: 0 is the lamp-lit start, 1 the dark end. Settled rings carry most of it; the passing
+ * minutes add a little more on their own, so a long pause still dims the room.
+ */
+export const DUSK_PER_SETTLED_RING = 0.15;
+export const DUSK_FROM_MINUTES = 0.04;
+export const DUSK_MINUTES_CAP = 0.2;
+/** Seconds the shown dusk takes to catch most of the way up to its target (a slow, smooth glide). */
+export const DUSK_GLIDE_SECONDS = 9;
 
-export const PLAYER = {
-  width: 72,
-  height: 24,
-  speed: 560,
-  invulnerable: 1.5,
-};
+/** The lock opening: the gates fill with moonlight, then the rings drift outward and fade. */
+export const OPENING_SECONDS = 7;
 
-export const LIVES = 3;
+/** The closing breaths: in, a short rest, out, a short rest. */
+export const BREATH_IN_SECONDS = 4;
+export const BREATH_HOLD_SECONDS = 1;
+export const BREATH_OUT_SECONDS = 6;
+export const BREATH_REST_SECONDS = 1;
+export const BREATH_COUNT = 3;
 
-export const BLOCK = {
-  minWidth: 40,
-  maxWidth: 110,
-  height: 36,
-  speed: 240,
-  speedPerLevel: 30,
-  speedJitter: 90,
-  interval: 0.55,
-  intervalScale: 0.88,
-  minInterval: 0.14,
-  dodgePoints: 1,
-};
+/** Seconds after the last breath before the goodnight card is fully shown. */
+export const GOODNIGHT_FADE_SECONDS = 6;
 
-export const COIN = {
-  size: 24,
-  speed: 190,
-  speedPerLevel: 14,
-  interval: 1.4,
-  intervalJitter: 0.8,
-  points: 10,
-};
-
-/** Seconds of play per level, and the last level: speeds and spawn rates stop growing there. */
-export const LEVEL = { seconds: 12, max: 12 };
-
-/** How many falling things can exist at once; the pool is allocated once, at boot. */
-export const POOL_SIZE = 64;
-
-export const PALETTE = {
-  backdrop: '#11141b',
-  sky: '#1b1f2a',
-  ground: '#2a3040',
-  player: '#4fc3f7',
-  block: '#e5534b',
-  coin: '#f2c94c',
-  panel: '#252b38',
-  text: '#eef1f5',
-  muted: '#8b93a3',
-};
-
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-
-/** Where the best score is kept between visits (this browser only). */
-export const BEST_KEY = 'block-dodger.best';
+/** Loudest the lullaby gets (at the start), as a gain. */
+export const LULLABY_START_GAIN = 0.32;
+/** How much of that is left at the deepest dusk. */
+export const LULLABY_END_SHARE = 0.18;
