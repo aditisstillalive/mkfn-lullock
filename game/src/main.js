@@ -2,7 +2,7 @@
 // follow the dusk, and paint. ?seed=N fixes the night's scramble and stars. ?shot=start|dim|open|
 // breathe stages that moment of the session (see shot-scenes.js), paints it and sets
 // window.__shotReady for a screenshot.
-import { RING_COUNT } from './config.js';
+import { GOODNIGHT_FADE_SECONDS, RING_COUNT } from './config.js';
 import { measureLock } from './lock-layout.js';
 import { createStarField } from './draw-night-sky.js';
 import { createLullaby } from './lullaby-audio.js';
@@ -30,7 +30,7 @@ const context = canvas.getContext('2d');
 const lullaby = createLullaby();
 
 let session = createSession(firstSeed);
-let stars = createStarField(firstSeed);
+const stars = createStarField(firstSeed);
 let layout = measureLock(window.innerWidth, window.innerHeight);
 let focusRing = -1;
 
@@ -93,11 +93,11 @@ if (shot !== null) {
     },
     mute: () => announce(lullaby.toggleMute() ? 'lullaby hushed' : 'lullaby back'),
     next: () => {
-      if (session.phase !== PHASE_GOODNIGHT || session.phaseClock < 4) return false;
-      const seed = Math.floor(Math.random() * 4294967296);
-      session = createSession(seed);
-      stars = createStarField(seed);
-      lullaby.followDusk(0);
+      // Only once the goodnight card has fully settled, so the new night begins from a still scene.
+      if (session.phase !== PHASE_GOODNIGHT || session.phaseClock < GOODNIGHT_FADE_SECONDS) return false;
+      // Keep the sky and its stars, carry the darkness over and let the room brighten slowly;
+      // the lullaby follows the dusk back up from silence on its own, gliding.
+      session = createSession(Math.floor(Math.random() * 4294967296), session.dusk);
       return true;
     },
   });

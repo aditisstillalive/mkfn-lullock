@@ -34,7 +34,7 @@ export function stageShot(name, session) {
     for (let index = 0; index < RING_COUNT; index += 1) settleRing(session, index);
     // The last settle lands 1.5 s into the final pause, so the lock is now about 3 s into opening.
     // For the breaths, wait out the opening and well into the second breath in.
-    if (name === 'breathe') waitSeconds(session, 4 + 15.6);
+    if (name === 'breathe') waitSeconds(session, 4 + 15);
     if (name === 'goodnight') waitSeconds(session, 4 + BREATHING_SECONDS + 8);
   } else {
     settleRing(session, 0);

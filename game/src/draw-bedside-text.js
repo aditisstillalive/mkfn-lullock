@@ -19,11 +19,25 @@ export function bedtimeLine(settled) {
   return BEDTIME_LINES[Math.min(settled, BEDTIME_LINES.length - 1)];
 }
 
-/** Title, bedtime line and how-to. `fade` (0..1) lowers them all as the lock opens. */
-export function drawBedsideText(context, layout, palette, settled, turnsMade, fade) {
+/**
+ * A soft dark halo behind the words, so they stay readable while the sky and the ink pass each
+ * other's lightness in the early dusk. None at all in the bright start, where the ink is dark.
+ */
+function haloBehindWords(context, palette) {
+  context.shadowColor = `rgba(22, 20, 44, ${Math.min(0.55, palette.dusk * 3).toFixed(3)})`;
+  context.shadowBlur = 10;
+}
+
+/**
+ * Title, bedtime line and how-to. `hintFade` (0..1) fades only the how-to lines, which mean
+ * nothing once the lock opens; `wordsFade` (0..1) fades the title and bedtime line as the
+ * breaths begin.
+ */
+export function drawBedsideText(context, layout, palette, settled, turnsMade, hintFade, wordsFade) {
   const { width, height } = layout;
   context.save();
-  context.globalAlpha = 1 - fade;
+  haloBehindWords(context, palette);
+  context.globalAlpha *= 1 - wordsFade;
   context.textBaseline = 'alphabetic';
   context.textAlign = 'left';
   context.fillStyle = withAlpha(palette.ink, 0.92);
@@ -38,9 +52,9 @@ export function drawBedsideText(context, layout, palette, settled, turnsMade, fa
   context.fillStyle = withAlpha(palette.ink, 0.88);
   context.fillText(bedtimeLine(settled), width / 2, height - 54);
 
-  const howTo = Math.max(0.45, 1 - turnsMade / 16);
+  const howTo = Math.max(0.7, 1 - turnsMade / 16) * (1 - hintFade);
   context.font = `${Math.round(height * 0.017)}px ${SERIF}`;
-  context.fillStyle = withAlpha(palette.ink, 0.6 * howTo);
+  context.fillStyle = withAlpha(palette.ink, 0.75 * howTo);
   context.fillText('click a ring to turn it · right-click turns it back · ↑ ↓ choose a ring · ← → turn it', width / 2, height - 26);
   context.textAlign = 'left';
   context.fillText('straight threads pull the next ring along · crossed threads pull it back', 46, 124);
@@ -52,7 +66,8 @@ export function drawLampAndLullaby(context, layout, palette, light, sound, fade)
   const x = layout.width - 150;
   const y = 62;
   context.save();
-  context.globalAlpha = 1 - fade;
+  haloBehindWords(context, palette);
+  context.globalAlpha *= 1 - fade;
   const glow = context.createRadialGradient(x, y, 0, x, y, 22);
   glow.addColorStop(0, withAlpha(palette.glow, 0.25 + 0.75 * light));
   glow.addColorStop(1, withAlpha(palette.glow, 0));

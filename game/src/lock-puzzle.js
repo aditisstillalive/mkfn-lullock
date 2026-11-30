@@ -71,5 +71,5 @@ export function isLockOpen(lock) {
 /** The gentlest way to bring ring `index` to rest: the shorter direction (ties go clockwise). */
 export function directionToRest(lock, index) {
   const place = lock.rings[index].place;
-  return place <= RING_STEPS / 2 ? ANTICLOCKWISE : CLOCKWISE;
+  return place < RING_STEPS / 2 ? ANTICLOCKWISE : CLOCKWISE;
 }

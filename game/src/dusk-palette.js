@@ -1,4 +1,5 @@
-// The soft colours of the night, read at any dusk from 0 (lamp-lit rose and cream) through 0.45
+// The soft colours of the night, read at any dusk from 0 (lamp-lit rose and cream) through 0.22
+// (early dusk) and 0.45
 // (lavender twilight) to 1 (deep indigo). Lines and words dim more slowly than the sky behind
 // them, so the lock stays readable as the room goes dark.
 
@@ -8,21 +9,30 @@ const DUSK_KEYS = [
     skyTop: '#f3dfd5', skyBottom: '#cdc6e2', haze: '#fff3e6',
     rings: ['#f7ecdf', '#efe2da', '#e6dade', '#ddd4e3', '#d3cfe6'],
     line: '#8f83a3', bead: '#b7a9c2', thread: '#a495b8', gate: '#6f6688', glow: '#ffe2a6', glowEdge: '#c99a55',
-    moon: '#fbf1dc', moonShade: '#e5d3c0', ink: '#5a5170', star: '#fff6dc',
+    moon: '#fbf1dc', moonShade: '#e5d3c0', ink: '#5a5170', moonInk: '#6b5a78', star: '#fff6dc',
+  },
+  {
+    // Early dusk: the sky is greying but the words are still dark, so they turn light only once
+    // the sky is well on its way down (draw-bedside-text.js halos them through the crossing).
+    at: 0.22,
+    skyTop: '#c6b8c9', skyBottom: '#9998be', haze: '#e4d9e3',
+    rings: ['#e0d6de', '#d6cbd8', '#cbc2d7', '#c2bbd6', '#b7b4d4'],
+    line: '#766e94', bead: '#9b92b4', thread: '#beb2d4', gate: '#5b557c', glow: '#ffe1a3', glowEdge: '#c99a55',
+    moon: '#f6ecdc', moonShade: '#d7c9ca', ink: '#4a4262', moonInk: '#5e5070', star: '#fff6dc',
   },
   {
     at: 0.45,
     skyTop: '#9890bd', skyBottom: '#646a9b', haze: '#c9bfe0',
     rings: ['#c9c0dc', '#bdb5d6', '#b1abd0', '#a6a2c9', '#9b99c1'],
     line: '#5d5986', bead: '#7f7aa6', thread: '#d8d0ef', gate: '#474470', glow: '#ffe0a0', glowEdge: '#c99a55',
-    moon: '#f1e8dc', moonShade: '#c9bfd3', ink: '#f2ecf6', star: '#fff6dc',
+    moon: '#f1e8dc', moonShade: '#c9bfd3', ink: '#f2ecf6', moonInk: '#5a4d6c', star: '#fff6dc',
   },
   {
     at: 1,
     skyTop: '#161c33', skyBottom: '#0a0e1c', haze: '#2a3157',
     rings: ['#2f3656', '#2b3250', '#282e4a', '#252a44', '#22273f'],
     line: '#6f7aab', bead: '#4c5580', thread: '#8d97c6', gate: '#151a2e', glow: '#d8c48c', glowEdge: '#a68d55',
-    moon: '#cfc8b8', moonShade: '#8a8598', ink: '#a4abd2', star: '#d9d4c2',
+    moon: '#cfc8b8', moonShade: '#8a8598', ink: '#c4cbe8', moonInk: '#4a4560', star: '#d9d4c2',
   },
 ];
 

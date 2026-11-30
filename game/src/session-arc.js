@@ -19,7 +19,11 @@ export const PHASE_GOODNIGHT = 'goodnight';
 const BREATH_SECONDS = BREATH_IN_SECONDS + BREATH_HOLD_SECONDS + BREATH_OUT_SECONDS + BREATH_REST_SECONDS;
 export const BREATHING_SECONDS = BREATH_SECONDS * BREATH_COUNT;
 
-export function createSession(seed) {
+/**
+ * A fresh night. `startDusk` carries the last night's darkness over when another night begins
+ * straight after goodnight, so the room brightens slowly instead of flashing back to the start.
+ */
+export function createSession(seed, startDusk = 0) {
   const lock = createLock(createSeededRandom(seed));
   return {
     seed,
@@ -28,7 +32,8 @@ export function createSession(seed) {
     phase: PHASE_TURNING,
     clock: 0,
     phaseClock: 0,
-    dusk: 0,
+    dusk: startDusk,
+    wakesFromDark: startDusk > 0,
     settledAt: new Array(RING_COUNT).fill(null),
     queuedTurn: null,
     turnsMade: 0,
@@ -118,16 +123,22 @@ export function drainEvents(session) {
 
 /**
  * The breath at `seconds` into the breathing: which breath (0-based), its stage (in, hold, out,
- * rest), and how full the lungs are (0 empty, 1 full), eased so the orb swells like a real breath.
+ * rest), how full the lungs are (0 empty, 1 full, eased so the orb swells like a real breath),
+ * and how far into its stage it is (`into` of `length` seconds).
  */
 export function breathAt(seconds) {
   const index = Math.min(BREATH_COUNT - 1, Math.floor(seconds / BREATH_SECONDS));
   let into = Math.max(0, seconds - index * BREATH_SECONDS);
   const ease = (progress) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, progress));
-  if (into < BREATH_IN_SECONDS) return { index, stage: 'in', fullness: ease(into / BREATH_IN_SECONDS) };
+  if (into < BREATH_IN_SECONDS) {
+    return { index, stage: 'in', fullness: ease(into / BREATH_IN_SECONDS), into, length: BREATH_IN_SECONDS };
+  }
   into -= BREATH_IN_SECONDS;
-  if (into < BREATH_HOLD_SECONDS) return { index, stage: 'hold', fullness: 1 };
+  if (into < BREATH_HOLD_SECONDS) return { index, stage: 'hold', fullness: 1, into, length: BREATH_HOLD_SECONDS };
   into -= BREATH_HOLD_SECONDS;
-  if (into < BREATH_OUT_SECONDS) return { index, stage: 'out', fullness: 1 - ease(into / BREATH_OUT_SECONDS) };
-  return { index, stage: 'rest', fullness: 0 };
+  if (into < BREATH_OUT_SECONDS) {
+    return { index, stage: 'out', fullness: 1 - ease(into / BREATH_OUT_SECONDS), into, length: BREATH_OUT_SECONDS };
+  }
+  into -= BREATH_OUT_SECONDS;
+  return { index, stage: 'rest', fullness: 0, into, length: BREATH_REST_SECONDS };
 }

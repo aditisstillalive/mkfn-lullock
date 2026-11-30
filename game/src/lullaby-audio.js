@@ -21,13 +21,26 @@ function makeRoomEcho(audio) {
   return echo;
 }
 
+/**
+ * Four seconds of soft brown noise that loops without a seam: the extra half second made past the
+ * end is crossfaded into the start, so the loop's end runs straight on into its beginning.
+ */
 function makeNightAir(audio) {
-  const buffer = audio.createBuffer(1, audio.sampleRate * 4, audio.sampleRate);
-  const data = buffer.getChannelData(0);
+  const length = audio.sampleRate * 4;
+  const seam = Math.floor(audio.sampleRate * 0.5);
+  const raw = new Float32Array(length + seam);
   let last = 0;
-  for (let i = 0; i < data.length; i += 1) {
+  for (let i = 0; i < raw.length; i += 1) {
     last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
-    data[i] = last * 3.2;
+    raw[i] = last * 3.2;
+  }
+  const buffer = audio.createBuffer(1, length, audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i += 1) {
+    if (i < seam) {
+      const share = i / seam;
+      data[i] = raw[i] * Math.sin(share * Math.PI / 2) + raw[length + i] * Math.cos(share * Math.PI / 2);
+    } else data[i] = raw[i];
   }
   const source = audio.createBufferSource();
   source.buffer = buffer;
@@ -42,6 +55,8 @@ export function createLullaby() {
   let warmth = null;
   let echoSend = null;
   let muted = false;
+  /** True from goodnight until a new night: the lullaby has faded out and stays silent. */
+  let silenced = false;
   let level = 1;
 
   function start() {
@@ -65,7 +80,7 @@ export function createLullaby() {
     echoSend = audio.createGain();
     echoSend.gain.value = 0.5;
     echoSend.connect(echo);
-    echo.connect(master);
+    echo.connect(warmth);
 
     PAD_NOTES.forEach((frequency, index) => {
       const voice = audio.createOscillator();
@@ -103,6 +118,7 @@ export function createLullaby() {
   /** Follow the dusk (0..1): quieter and warmer as it deepens. `breath` (0..1) adds a soft swell. */
   function followDusk(dusk, breath = 0) {
     if (audio === null) return;
+    silenced = false;
     level = 1 - (1 - LULLABY_END_SHARE) * dusk;
     const gain = muted ? 0 : LULLABY_START_GAIN * level * (1 + 0.35 * breath);
     master.gain.setTargetAtTime(gain, audio.currentTime, GLIDE_SECONDS);
@@ -146,11 +162,12 @@ export function createLullaby() {
     /** Fade all sound away over a long, even time. */
     fadeToSilence(seconds = 14) {
       if (audio === null) return;
+      silenced = true;
       glideTo(master.gain, 0, seconds / 4);
     },
     toggleMute() {
       muted = !muted;
-      if (audio !== null) master.gain.setTargetAtTime(muted ? 0 : LULLABY_START_GAIN * level, audio.currentTime, 0.6);
+      if (audio !== null && !silenced) master.gain.setTargetAtTime(muted ? 0 : LULLABY_START_GAIN * level, audio.currentTime, 0.6);
       return muted;
     },
     /** How loud the lullaby is at `dusk`, as a share of its start (for the lullaby mark). */

@@ -99,12 +99,15 @@ function mixToGlow(palette, glow) {
   return glow >= 1 ? palette.glow : withAlpha(palette.glow, 0.35 + 0.65 * glow);
 }
 
-/** The silver thread from ring `index` to the next ring out, knotted at the side opposite its gate. */
+/**
+ * The silver thread from ring `index` to the next ring out, knotted at the side opposite its gate.
+ * `slack` (0..1) grows as either ring settles, and the thread fades with it.
+ */
 function drawThread(context, layout, index, angle, thread, slack, palette) {
   const from = layout.rings[index];
   const to = layout.rings[index + 1];
   const a = angle + Math.PI;
-  const alpha = slack ? 0.22 : 0.95;
+  const alpha = 0.95 - 0.73 * slack;
   context.strokeStyle = withAlpha(palette.thread, alpha);
   context.fillStyle = withAlpha(palette.thread, alpha);
   context.lineWidth = 1.6;
@@ -162,7 +165,7 @@ export function drawSleepingMoon(context, layout, palette, scale = 1, glow = 0) 
   context.fillStyle = shade;
   context.fillRect(x - r, y - r, r * 2, r * 2);
   context.restore();
-  context.strokeStyle = withAlpha(palette.ink, 0.5);
+  context.strokeStyle = withAlpha(palette.moonInk, 0.7);
   context.lineWidth = Math.max(1.4, r * 0.045);
   context.lineCap = 'round';
   const faceX = x - r * 0.22;
@@ -229,7 +232,7 @@ export function drawLock(context, layout, palette, view) {
     const ring = { inner: base.inner * drift, outer: base.outer * drift, middle: base.middle * drift };
     const angle = angleOfPlace(view.places[index]);
     context.save();
-    context.globalAlpha = 1 - open * open;
+    context.globalAlpha *= 1 - open * open;
     drawAnnulus(context, layout, ring.inner, ring.outer, view.ringFills[index]);
     context.strokeStyle = withAlpha(palette.line, 0.55);
     context.lineWidth = 1.2;
@@ -250,15 +253,23 @@ export function drawLock(context, layout, palette, view) {
     drawMoonGate(context, layout, ring, angle, view.glows[index], palette, view.ringFills[index]);
     context.restore();
   }
-  if (open === 0) {
+  const threadsShown = Math.max(0, 1 - open * 3);
+  if (threadsShown > 0) {
+    context.save();
+    context.globalAlpha *= threadsShown;
     for (let index = 0; index < RING_COUNT - 1; index += 1) {
-      const slack = view.settled[index] || view.settled[index + 1];
+      const slack = Math.max(view.glows[index], view.glows[index + 1]);
       drawThread(context, layout, index, angleOfPlace(view.places[index]), view.threads[index], slack, palette);
     }
+    context.restore();
   }
   if (open > 0) drawMoonbeam(context, layout, palette, open);
   const settledShare = view.glows.reduce((sum, glow) => sum + glow, 0) / RING_COUNT;
+  const starShown = open < 0.6 ? 1 : Math.max(0, 1 - (open - 0.6) / 0.4);
+  context.save();
+  context.globalAlpha *= starShown;
   drawGuideStar(context, layout, palette, 0.45 + 0.55 * settledShare);
+  context.restore();
 }
 
 /**
